@@ -2881,3 +2881,9 @@ textarea:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+.workstream-table tbody tr { cursor: default; }
+.workstream-table td:first-child { font-weight: 600; background: #f9e7db; }
+.workstream-table tbody tr:has(+ tr) td { border-bottom: 1px solid var(--border); }
+.workstream-table td:nth-child(n+3) { white-space: nowrap; }
+.workstream-table tr.new-kols td:first-child { background: #e5efdf; }

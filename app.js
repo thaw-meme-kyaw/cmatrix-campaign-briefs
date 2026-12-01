@@ -17,115 +17,6 @@ const brandSeed = [
   { id: "vivakard", name: "Vivakard", initials: "VV", tier: 1, owner: "Emma", color: "#b8742e" },
 ];
 
-const overviewPlanSeeds = [
-  {
-    brandId: "cardace",
-    campaign: "December Christmas giveaway",
-    launchDate: "2026-12-01",
-    preparationDays: 5,
-    currentStage: "Brief preparation",
-    payment: "To confirm",
-    finalApprovalDate: "2026-11-30",
-    tasks: [
-      {
-        date: "2026-11-26",
-        title: "Share final brand and promotion brief",
-        description: "Provide the approved offer, key messages, CTA and content requirements.",
-        owner: "David",
-        category: "Planning",
-      },
-      {
-        date: "2026-11-27",
-        title: "Confirm the KOL video concept",
-        description: "Agree on the video format, creative direction and key talking points.",
-        owner: "David",
-        category: "Agreement",
-      },
-      {
-        date: "2026-11-28",
-        title: "Confirm terms and request payment",
-        description: "Record the agreed amount and upfront percentage, then submit the request to Finance.",
-        owner: "David / Finance",
-        category: "Payment request",
-      },
-      {
-        date: "2026-11-29",
-        title: "Receive and review the first draft",
-        description: "Check the draft against the approved concept, brief and CTA.",
-        owner: "David",
-        category: "Content review",
-      },
-      {
-        date: "2026-11-30",
-        title: "Give final written approval",
-        description: "Consolidate feedback, complete agreed revisions and approve the final video.",
-        owner: "Thaw Thaw / David",
-        category: "Approval",
-      },
-      {
-        date: "2026-12-01",
-        title: "Publish and record the live link",
-        description: "Publish only the approved video, then save the link and publication date.",
-        owner: "David",
-        category: "Publication",
-      },
-    ],
-  },
-  {
-    brandId: "vivakard",
-    campaign: "12 Days of Trading",
-    launchDate: "2026-12-01",
-    preparationDays: 5,
-    currentStage: "Brief preparation",
-    payment: "To confirm",
-    finalApprovalDate: "2026-11-30",
-    tasks: [
-      {
-        date: "2026-11-26",
-        title: "Share final brand and promotion brief",
-        description: "Confirm the correct campaign phase, offer, CTA and content requirements.",
-        owner: "Emma",
-        category: "Planning",
-      },
-      {
-        date: "2026-11-27",
-        title: "Confirm the KOL video concept",
-        description: "Agree on the video format, creative direction and key talking points.",
-        owner: "Emma",
-        category: "Agreement",
-      },
-      {
-        date: "2026-11-28",
-        title: "Confirm terms and request payment",
-        description: "Record the agreed amount and upfront percentage, then submit the request to Finance.",
-        owner: "Emma / Finance",
-        category: "Payment request",
-      },
-      {
-        date: "2026-11-29",
-        title: "Receive and review the first draft",
-        description: "Check the draft against the approved concept, brief and CTA.",
-        owner: "Emma",
-        category: "Content review",
-      },
-      {
-        date: "2026-11-30",
-        title: "Give final written approval",
-        description: "Consolidate feedback, complete agreed revisions and approve the final video.",
-        owner: "Thaw Thaw / Emma",
-        category: "Approval",
-      },
-      {
-        date: "2026-12-01",
-        title: "Publish and record the live link",
-        description: "Publish only the approved video, then save the link and publication date.",
-        owner: "Emma",
-        category: "Publication",
-      },
-    ],
-  },
-];
-
 const staticAssetSeeds = [
   ...["cardace", "vivakard"].flatMap((brandId) => [
     {
@@ -663,13 +554,14 @@ async function loadRemoteContent() {
     brand[row.section] = campaignFromRow(row, brand[row.section]);
   });
 
-  const cardgoalDecember = campaigns.find(row => row.brand_id === "cardgoal" && row.section === "december");
-  const cardgoal = state.brands.find(brand => brand.id === "cardgoal");
-  if (canOpenAdminMode() && cardgoal && cardgoalDecember) {
+  state.overviewTasks = [];
+  if (canOpenAdminMode()) {
     const [schedule] = await fetchSupabaseRows(
-      "campaign_private_notes", "overview_timelines", query => query.eq("campaign_id", cardgoalDecember.id),
+      "campaign_private_notes", "overview_timelines",
+      query => query.filter("overview_timelines", "cs", JSON.stringify([{ type: "kol-workstream-overview-2026" }])).limit(1),
     );
-    cardgoal.overviewTimelines = schedule?.overview_timelines || [];
+    const plan = schedule?.overview_timelines.find(item => item.type === "kol-workstream-overview-2026");
+    state.overviewTasks = plan?.rows || [];
   }
 
   remoteAssets = await Promise.all(files.map(async (file) => {
@@ -1052,46 +944,27 @@ function renderBrandNavigation() {
     .join("");
 }
 
-function renderBrandTimeline(plan, brand) {
-  const tasks = [...plan.tasks].sort((a, b) => a.date.localeCompare(b.date));
+function renderWorkstreamTimeline(tasks) {
   return `
-    <section class="schedule-lane" aria-label="${escapeHtml(brand.name)} timeline">
-      <header class="schedule-heading">
-        <div><h2>${escapeHtml(brand.name)}</h2><p>${escapeHtml(plan.campaign)} · ${escapeHtml(brand.owner)}</p></div>
-        <div class="schedule-launch">${plan.period ? "Campaign period" : "Estimated launch"} <strong>${plan.period ? escapeHtml(plan.period) : formatDate(plan.launchDate)}</strong></div>
-      </header>
-      <ol class="schedule-track">
-        ${tasks.map(task => `
-          <li class="schedule-stop">
-            <time datetime="${escapeHtml(task.date)}">${formatShortDate(task.date)}</time>
-            <span class="schedule-category" data-category="${escapeHtml(task.category)}">${escapeHtml(task.category)}</span>
-            <details><summary>${escapeHtml(task.title)}</summary><p>${escapeHtml(task.description)}</p></details>
-            <span class="schedule-owner">${escapeHtml(task.owner)}</span>
-          </li>`).join("")}
-      </ol>
-    </section>`;
+    <div class="brand-table-wrap">
+      <table class="brand-table workstream-table" aria-label="KOL workstream timeline">
+        <thead><tr><th>Workstream</th><th>Task</th><th>Start</th><th>End</th><th>PIC</th></tr></thead>
+        <tbody>${tasks.map(task => `
+          <tr class="${task.workstream === "New KOLs" ? "new-kols" : "existing-kols"}"><td>${escapeHtml(task.workstream)}</td><td>${escapeHtml(task.task)}</td>
+            <td>${formatShortDate(task.start_date)}</td><td>${formatShortDate(task.end_date)}</td>
+            <td>${escapeHtml(task.pic)}</td></tr>`).join("")}</tbody>
+      </table>
+    </div>`;
 }
 
 function renderOverview() {
   const internal = canOpenAdminMode();
-  const scheduled = (internal ? overviewPlanSeeds : [])
-    .map(plan => ({ plan, brand: state.brands.find(brand => brand.id === plan.brandId) }))
-    .filter(entry => entry.brand);
-  if (internal) {
-    const brand = state.brands.find(item => item.id === "cardgoal");
-    const timelines = brand?.overviewTimelines || [];
-    for (const plan of timelines) {
-      if (Array.isArray(plan.tasks)) scheduled.push({ plan, brand });
-    }
-  }
-  const pending = internal ? state.brands.filter(brand => !scheduled.some(entry => entry.brand.id === brand.id)) : [];
   return `
     <div class="page-header"><div>
       <h1>${internal ? "Campaign timeline" : "Campaign overview"}</h1>
-      <p>${internal ? "Estimated task dates by brand. Select a task to see what its owner needs to do." : "Select a brand to view its shared campaigns and files."}</p>
+      ${internal ? "" : "<p>Select a brand to view its shared campaigns and files.</p>"}
     </div></div>
-    ${scheduled.map(({ plan, brand }) => renderBrandTimeline(plan, brand)).join("")}
-    ${pending.length ? `<p class="schedule-pending"><strong>Awaiting schedule</strong> ${pending.map(brand => escapeHtml(brand.name)).join(" · ")}</p>` : ""}
+    ${internal ? renderWorkstreamTimeline(state.overviewTasks || []) : ""}
 
     <div class="section-heading">
       <div>
@@ -1158,6 +1031,9 @@ function renderBrandPage(brand) {
   );
   const creativeAssets = activeAssets.filter((asset) => !isBriefFileAsset(asset));
   const visibleCampaign = state.mode === "admin" || ["Approved", "Published"].includes(campaign.status) || campaign.shareVisible;
+  const hasSharedCampaignFiles = activeAssets.some(asset =>
+    asset.section === state.activeTab && !isBriefFileAsset(asset) && ["Approved", "Published"].includes(asset.status)
+  );
   const isBriefTab = state.activeTab === "briefs";
   const headerStatus = isBriefTab ? `${briefAssets.length} PDF${briefAssets.length === 1 ? "" : "s"}` : campaign.status;
   const headerUpdated = isBriefTab ? briefAssets[0]?.dateLabel || "No PDF uploaded" : campaign.lastUpdated;
@@ -1196,7 +1072,7 @@ function renderBrandPage(brand) {
           ? renderCreativeLibrary(creativeAssets, brand.id)
         : visibleCampaign
           ? renderCampaign(campaign, brand)
-          : renderUnpublishedCampaign(brand)
+          : renderUnpublishedCampaign(brand) + (hasSharedCampaignFiles ? renderCampaignFiles(brand.id, state.activeTab) : "")
     }
   `;
 }
@@ -1241,21 +1117,6 @@ function renderCampaign(campaign, brand) {
               </section>
             `
         }
-        <section>
-          <h3>Influencer content guidance</h3>
-          <p>${escapeHtml(valueOrPending(campaign.requirements, "Content requirements"))}</p>
-        </section>
-        <section>
-          <h3>Restrictions and terms</h3>
-          <p>${escapeHtml(valueOrPending(campaign.restrictions, "Restrictions and terms"))}</p>
-        </section>
-        <section>
-          <h3>Required CTA</h3>
-          <div class="cta-box">
-            <p id="campaign-cta">${escapeHtml(valueOrPending(campaign.cta, "CTA"))}</p>
-            <button class="icon-button" data-copy-cta aria-label="Copy CTA" title="Copy CTA"><i data-lucide="copy" aria-hidden="true"></i></button>
-          </div>
-        </section>
         ${renderCampaignFiles(brand.id, state.activeTab)}
       </div>
       <aside class="campaign-sidebar">
@@ -1468,26 +1329,6 @@ function renderCampaignModules(modules) {
             </div>
             ${module.media ? renderInlineCampaignMedia(module.media, "timeline-gallery-media") : ""}
           </div>
-        </section>
-      `;
-    }
-
-    if (module.type === "channelList") {
-      return `
-        <section>
-          <div class="module-heading"><h2>${escapeHtml(module.title)}</h2></div>
-          <div class="channel-list">
-            ${module.items.map((item) => `<div><span>${escapeHtml(item.channel)}</span><p>${escapeHtml(item.detail)}</p></div>`).join("")}
-          </div>
-        </section>
-      `;
-    }
-
-    if (module.type === "reviewNotes") {
-      return `
-        <section class="review-notes">
-          <div class="review-notes-title"><i data-lucide="circle-help" aria-hidden="true"></i><h3>${escapeHtml(module.title)}</h3></div>
-          <ul>${module.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>
         </section>
       `;
     }
@@ -1744,12 +1585,6 @@ function bindDynamicEvents() {
     state.creativeFilter = button.dataset.filter;
     saveState();
     render();
-  }));
-
-  $$('[data-copy-cta]').forEach((button) => button.addEventListener("click", async () => {
-    const cta = $("#campaign-cta")?.textContent || "";
-    await navigator.clipboard.writeText(cta);
-    showToast("CTA copied to clipboard");
   }));
 
   $$('[data-preview-asset]').forEach((button) => button.addEventListener("click", () => previewAsset(button.dataset.previewAsset)));
